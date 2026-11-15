@@ -1,0 +1,1979 @@
+==================================================
+PART 1 : TDK4.aspx.cs  (CODE BEHIND - unchanged from your original)
+==================================================
+
+using System;
+using System.Configuration;
+using System.Data.SqlClient;
+using System.Web.UI;
+
+namespace CrosswordChallengeFINAL
+{
+    public partial class TDK4 : Page
+    {
+        private readonly string _connectionString =
+            ConfigurationManager.ConnectionStrings["KBQCConnectionString"].ConnectionString;
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+        }
+
+        protected void btnSaveResult_Click(
+            object sender,
+            EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(hfResultData.Value))
+            {
+                return;
+            }
+
+            string[] values =
+                hfResultData.Value.Split('|');
+
+            if (values.Length < 4)
+            {
+                return;
+            }
+
+            string teamName =
+                values[0];
+
+            int score =
+                Convert.ToInt32(values[1]);
+
+            int timeTaken =
+                Convert.ToInt32(values[2]);
+
+            int completed =
+                Convert.ToInt32(values[3]);
+
+            using (SqlConnection con =
+                new SqlConnection(_connectionString))
+            {
+                con.Open();
+
+                string query = @"
+                    INSERT INTO tblCrosswordResults
+                    (
+                        RoundName,
+                        TeamName,
+                        Score,
+                        TimeTakenSeconds,
+                        Completed,
+                        PlayedOn
+                    )
+                    VALUES
+                    (
+                        @RoundName,
+                        @TeamName,
+                        @Score,
+                        @TimeTakenSeconds,
+                        @Completed,
+                        GETDATE()
+                    )";
+
+                SqlCommand cmd =
+                    new SqlCommand(query, con);
+
+                cmd.Parameters.AddWithValue(
+                    "@RoundName",
+                    "TDK4");
+
+                cmd.Parameters.AddWithValue(
+                    "@TeamName",
+                    teamName);
+
+                cmd.Parameters.AddWithValue(
+                    "@Score",
+                    score);
+
+                cmd.Parameters.AddWithValue(
+                    "@TimeTakenSeconds",
+                    timeTaken);
+
+                cmd.Parameters.AddWithValue(
+                    "@Completed",
+                    completed);
+
+                cmd.ExecuteNonQuery();
+            }
+        }
+    }
+}
+
+
+==================================================
+PART 2 : TDK4.aspx  (MARKUP - updated)
+==================================================
+
+<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="TDK4.aspx.cs" Inherits="CrosswordChallengeFINAL.TDK4" %>
+
+<!DOCTYPE html>
+<html lang="en">
+<head runat="server">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Crossword Challenge</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #1a202c;
+        }
+
+        #background-video {
+            position: fixed;
+            right: 0;
+            bottom: 0;
+            min-width: 100%;
+            min-height: 100%;
+            width: auto;
+            height: auto;
+            z-index: -100;
+            background-size: cover;
+            filter: brightness(1.2) saturate(1.5);
+            -webkit-filter: brightness(1.2) saturate(1.5);
+        }
+
+        .video-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(173, 216, 230, 0.3);
+            z-index: -99;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            padding: 2rem;
+        }
+
+        .word-cell {
+            width: 32px;
+            height: 32px;
+            border: 1px solid #d1d5db;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #ffffff;
+            position: relative;
+        }
+
+        .word-cell-number {
+            position: absolute;
+            top: 1px;
+            left: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            z-index: 2;
+        }
+
+        .word-cell-input {
+            width: 100%;
+            height: 100%;
+            border: none;
+            text-align: center;
+            font-size: 1rem;
+            text-transform: uppercase;
+            font-weight: bold;
+            background-color: #ffffff;
+            padding: 0;
+            margin: 0;
+            outline: none;
+        }
+
+        .word-cell-input:focus {
+            outline: 3px solid #3b82f6;
+            outline-offset: -2px;
+        }
+
+        .black-box {
+            background-color: #444;
+            border: 1px solid #444;
+        }
+
+        .filled-cell {
+            background-color: #cbd5e1;
+        }
+
+        .crossword-grid {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(0, 1fr));
+            grid-template-rows: repeat(18, minmax(0, 1fr));
+            gap: 1px;
+            border: 1px solid #d1d5db;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,.1),
+                        0 2px 4px -1px rgba(0,0,0,.06);
+            z-index: 10;
+            position: relative;
+        }
+
+        .modal-content {
+            animation: fadeIn .3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(.9);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .animate-pulse {
+            animation: pulse 2s cubic-bezier(.4,0,.6,1) infinite;
+        }
+
+        @keyframes pulse {
+            0%,100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: .5;
+            }
+        }
+
+        .watermark-header-position {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%,-50%);
+            width: 250px;
+            height: auto;
+            opacity: .25;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        @keyframes firework {
+            0% {
+                transform: translate(var(--x,0),var(--y,0)) scale(.2);
+                opacity: 0;
+            }
+
+            10% {
+                transform: translate(var(--x,0),var(--y,0)) scale(1);
+                opacity: 1;
+            }
+
+            50% {
+                transform: translate(var(--x,0),var(--y,0)) scale(1.2);
+                opacity: .8;
+            }
+
+            100% {
+                transform: translate(var(--x,0),var(--y,0)) scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        .firework-particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: transparent;
+            border-radius: 50%;
+            box-shadow: 0 0 10px 5px var(--color,#fff);
+            animation: firework 1s ease-out forwards;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center">
+
+<form id="form1" runat="server">
+
+<audio id="background-music" loop>
+    <source src="Images/crosswordbgmusic.mp3"
+            type="audio/mpeg" />
+</audio>
+
+    <div class="video-overlay"></div>
+
+   <video autoplay="autoplay" muted="muted" loop="loop" playsinline="playsinline" id="background-video">
+    <source src="https://assets.mixkit.co/videos/preview/mixkit-abstract-glowing-particles-4474-large.mp4"
+            type="video/mp4" />
+    </video>
+
+
+    <div id="main-container"
+         class="container bg-blue-100 shadow-xl rounded-2xl overflow-hidden p-8 flex flex-col items-center">
+
+        <!-- LOGIN -->
+        <div id="login-page"
+             class="w-full transition-opacity duration-500 ease-in-out relative">
+
+            <div class="flex flex-col items-center mb-6">
+
+                <img src="Images/qualitybadge.png"
+                     alt="TDK Logo"
+                     class="h-32 w-32 mr-4 object-contain" />
+                <h2 class="text-3xl font-bold text-gray-800 mt-4">
+                    Crossword Login
+                </h2>
+
+            </div>
+
+            <div class="space-y-4">
+
+<%--                <input type="text"
+                       id="user-id"
+                       placeholder="User ID"
+                       class="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+
+                <input type="password"
+                       id="password"
+                       placeholder="Password"
+                       class="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />--%>
+                <select id="team-select"
+                        class="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+
+                    <option value="">Select Team</option>
+                    <option value="Team 1">Team 1</option>
+                    <option value="Team 2">Team 2</option>
+                    <option value="Team 3">Team 3</option>
+                    <option value="Team 4">Team 4</option>
+                    <option value="Team 5">Team 5</option>
+
+                </select>
+            </div>
+
+            <button type="button"
+                    id="login-btn"
+                    class="w-full mt-6 py-3 px-6 rounded-lg text-white font-semibold shadow-md bg-blue-500 hover:bg-blue-600 transition-colors">
+                Start Game
+            </button>
+
+        </div>
+
+
+        <!-- GAME -->
+        <div id="game-page"
+             class="w-full hidden opacity-0 transition-opacity duration-500 ease-in-out">
+
+            <div class="flex items-center w-full mb-6 relative">
+                <div class="absolute left-0 top-0 text-center">
+
+                    <img src="Images/qualitybadge.png"
+                         alt="TDK Logo"
+                         class="h-12 object-contain" />
+
+                </div>
+                <div class="flex flex-col md:flex-row justify-between items-center flex-grow">
+
+                    <div class="text-center md:text-left mb-4 md:mb-0">
+
+                        <h2 class="text-xl font-bold text-gray-800">
+                            Crossword Challenge
+                        </h2>
+
+                        <p class="text-sm text-gray-500">
+                            Player:
+                            <span id="player-name"></span>
+                        </p>
+
+                    </div>
+
+                    <div class="text-center md:text-right space-y-2">
+
+                        <div class="flex items-center space-x-2 justify-center md:justify-end">
+                            <span class="text-lg font-medium text-gray-700">
+                                Time:
+                            </span>
+
+                            <span id="timer"
+                                  class="text-lg font-bold text-red-500">
+                                10:00
+                            </span>
+                        </div>
+
+                        <div class="flex items-center space-x-2 justify-center md:justify-end">
+                            <span class="text-lg font-medium text-gray-700">
+                                Score:
+                            </span>
+
+                            <span id="score"
+                                  class="text-lg font-bold text-green-600">
+                                0
+                            </span>
+                        </div>
+
+                        <div class="flex items-center space-x-2 justify-center md:justify-end">
+                            <span class="text-lg font-medium text-gray-700">
+                                Reveals:
+                            </span>
+
+                            <span id="reveals-left"
+                                  class="text-lg font-bold text-blue-500">
+                                2
+                            </span>
+                        </div>
+
+                        <button type="button"
+                                id="music-toggle"
+                                class="p-2 rounded-full bg-gray-200 hover:bg-gray-300 transition-colors">
+
+                            <i id="music-icon"
+                               class="fa-solid fa-music text-blue-500"></i>
+
+                        </button>
+
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+
+                <div class="crossword-container overflow-x-auto relative">
+
+                    <div id="crossword-grid"
+                         class="crossword-grid">
+                    </div>
+
+                </div>
+
+
+                <div class="clues-container space-y-4 text-sm">
+
+                    <div class="p-4 rounded-xl bg-pink-100">
+
+                        <h3 class="text-lg font-bold text-gray-700 mb-2">
+                            Across Clues
+                        </h3>
+
+                        <ul id="across-clues"
+                            class="list-none space-y-1">
+                        </ul>
+
+                    </div>
+
+
+                    <div class="p-4 rounded-xl bg-green-100">
+
+                        <h3 class="text-lg font-bold text-gray-700 mb-2">
+                            Down Clues
+                        </h3>
+
+                        <ul id="down-clues"
+                            class="list-none space-y-1">
+                        </ul>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="flex space-x-4 mt-8 w-full">
+
+                <button type="button"
+                        id="reveal-letter"
+                        class="flex-1 py-3 px-6 rounded-lg text-white font-semibold shadow-md bg-blue-500 hover:bg-blue-600 transition-colors">
+                    Reveal Letter
+                </button>
+
+<%--                <button type="button"
+                        id="submit-game"
+                        class="flex-1 py-3 px-6 rounded-lg text-white font-semibold shadow-md bg-red-500 hover:bg-red-600 transition-colors">
+                    Submit All
+                </button>--%>
+
+            </div>
+
+
+            <!-- MODAL -->
+            <div id="custom-modal"
+                 class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+
+                <div class="bg-white rounded-lg shadow-xl p-6 max-w-sm w-full text-center modal-content">
+
+                    <p id="modal-message"
+                       class="text-gray-800 text-lg mb-4">
+                    </p>
+
+                    <button type="button"
+                            id="modal-close"
+                            class="bg-blue-500 text-white py-2 px-4 rounded-lg hover:bg-blue-600 transition-colors">
+                        OK
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- CONGRATULATIONS -->
+        <div id="congratulations-page"
+             class="w-full hidden opacity-0 transition-opacity duration-500 ease-in-out text-center relative">
+
+            <div id="fireworks-container"
+                 class="absolute inset-0 overflow-hidden pointer-events-none">
+            </div>
+
+            <svg class="w-24 h-24 mx-auto text-green-500 mb-4 animate-pulse"
+                 fill="currentColor"
+                 viewBox="0 0 20 20">
+
+                <path fill-rule="evenodd"
+                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                      clip-rule="evenodd">
+                </path>
+
+            </svg>
+
+            <h2 class="text-4xl font-bold text-green-600 mb-2">
+                Congratulations!
+            </h2>
+
+            <p class="text-xl text-gray-700 mb-6">
+                You've completed the crossword!
+            </p>
+
+            <p class="text-lg text-gray-600">
+                Your final score is:
+                <span id="final-score"
+                      class="text-2xl font-bold text-green-700">
+                    0
+                </span>
+            </p>
+
+            <p class="text-lg text-gray-600">
+                Time taken:
+                <span id="final-time-taken"
+                      class="text-2xl font-bold text-blue-700">
+                    00:00
+                </span>
+            </p>
+
+        </div>
+
+    </div>
+    <asp:HiddenField
+    ID="hfResultData"
+    runat="server" />
+
+    <asp:Button
+        ID="btnSaveResult"
+        runat="server"
+        Style="display:none;"
+        OnClick="btnSaveResult_Click" />
+</form>
+
+
+<script>
+
+    document.addEventListener('DOMContentLoaded', function () {
+
+        const gameData = {
+
+            across: [
+                {
+                    word: "PROCESS",
+                    clue: "1. Series of actions in manufacturing (7).",
+                    startx: 2,
+                    starty: 2
+                },
+                {
+                    word: "AUDIT",
+                    clue: "4. Systematic review of processes and quality (5).",
+                    startx: 5,
+                    starty: 5
+                },
+                {
+                    word: "HISTOGRAM",
+                    clue: "5. A quality control tool used to display the frequency distribution of data (9).",
+                    startx: 2,
+                    starty: 8
+                },
+                {
+                    word: "RELIABILITY",
+                    clue: "7. Ability of a product to perform consistently (11).",
+                    startx: 5,
+                    starty: 10
+                },
+                {
+                    word: "INPUT",
+                    clue: "9. Material or information fed into a process (5).",
+                    startx: 5,
+                    starty: 13
+                },
+                {
+                    word: "RATED",
+                    clue: "12. The value used to measure capacitance tolerance (5).",
+                    startx: 13,
+                    starty: 14
+                },
+                {
+                    word: "REWORK",
+                    clue: "13. Correction of defective products (6).",
+                    startx: 7,
+                    starty: 16
+                },
+                {
+                    word: "PQC",
+                    clue: "14. Acronym for process quality conformation (3).",
+                    startx: 11,
+                    starty: 18
+                }
+            ],
+
+            down: [
+                {
+                    word: "CAPACITOR",
+                    clue: "2. Electronic component that stores electrical energy (9).",
+                    startx: 5,
+                    starty: 2
+                },
+                {
+                    word: "WINDING",
+                    clue: "3. The process of winding the capacitor elements (7).",
+                    startx: 3,
+                    starty: 4
+                },
+                {
+                    word: "STANDARD",
+                    clue: "6. Established norm or requirement (8).",
+                    startx: 14,
+                    starty: 9
+                },
+                {
+                    word: "IMPULSE",
+                    clue: "8. A test that applies voltage to a capacitor to find weak points (7).",
+                    startx: 8,
+                    starty: 10
+                },
+                {
+                    word: "ISO",
+                    clue: "9. Acronym for a common quality management standard (3).",
+                    startx: 5,
+                    starty: 13
+                },
+                {
+                    word: "PDCA",
+                    clue: "10. A four-step cycle for continuous improvement (abbr.) (4).",
+                    startx: 17,
+                    starty: 13
+                },
+                {
+                    word: "SCRAP",
+                    clue: "11. Rejected material due to non-conformance (5).",
+                    startx: 11,
+                    starty: 14
+                }
+            ]
+        };
+
+
+        let gameState = {
+
+            score: 0,
+
+            revealsLeft: 2,
+
+            timer: 600,
+
+            intervalId: null,
+
+            player: "",
+
+            grid: [],
+
+            solvedWords: new Set(),
+
+            activeInput: null,
+
+            isMusicPlaying: false,
+
+            ended: false
+
+        };
+
+
+        const gridSize = 18;
+
+
+        const loginPage =
+            document.getElementById('login-page');
+
+        const gamePage =
+            document.getElementById('game-page');
+
+        const congratulationsPage =
+            document.getElementById('congratulations-page');
+
+        //const userIdInput =
+        //    document.getElementById('user-id');
+
+        //const passwordInput =
+        //    document.getElementById('password');
+
+        const teamSelect =
+            document.getElementById('team-select');
+
+        const loginBtn =
+            document.getElementById('login-btn');
+
+        const playerNameEl =
+            document.getElementById('player-name');
+
+        const timerEl =
+            document.getElementById('timer');
+
+        const scoreEl =
+            document.getElementById('score');
+
+        const revealsLeftEl =
+            document.getElementById('reveals-left');
+
+        const crosswordGrid =
+            document.getElementById('crossword-grid');
+
+        const acrossCluesList =
+            document.getElementById('across-clues');
+
+        const downCluesList =
+            document.getElementById('down-clues');
+
+        const revealLetterBtn =
+            document.getElementById('reveal-letter');
+
+        const finalScoreEl =
+            document.getElementById('final-score');
+
+        const finalTimeTakenEl =
+            document.getElementById('final-time-taken');
+
+        const modal =
+            document.getElementById('custom-modal');
+
+        const modalMessage =
+            document.getElementById('modal-message');
+
+        const modalCloseBtn =
+            document.getElementById('modal-close');
+
+        const fireworksContainer =
+            document.getElementById('fireworks-container');
+
+        const backgroundMusic =
+            document.getElementById('background-music');
+
+        const musicToggleButton =
+            document.getElementById('music-toggle');
+
+        const musicIcon =
+            document.getElementById('music-icon');
+
+
+        const sounds = {
+
+            correct:
+                new Audio('https://assets.mixkit.co/sound-effects/preview/mixkit-game-success-916.mp3'),
+
+            incorrect:
+                new Audio('https://assets.mixkit.co/sound-effects/preview/mixkit-retro-arcade-game-over-612.mp3'),
+
+            reveal:
+                new Audio('https://assets.mixkit.co/sound-effects/preview/mixkit-retro-game-notification-212.mp3'),
+
+            firework:
+                new Audio('https://assets.mixkit.co/sound-effects/preview/mixkit-fireworks-burst-1473.mp3'),
+
+            gameOver:
+                new Audio('https://assets.mixkit.co/sound-effects/preview/mixkit-sad-game-over-trombone-3095.mp3'),
+
+            click:
+                new Audio('https://assets.mixkit.co/sound-effects/preview/mixkit-select-click-1109.mp3')
+
+        };
+
+
+        function playSound(name) {
+
+            if (sounds[name]) {
+
+                sounds[name]
+                    .play()
+                    .catch(function () { });
+
+            }
+
+        }
+
+
+        function showModal(message) {
+
+            modalMessage.textContent = message;
+
+            modal.classList.remove('hidden');
+
+        }
+
+
+        function hideModal() {
+
+            modal.classList.add('hidden');
+
+        }
+
+
+        function switchPage(fromPage, toPage) {
+
+            fromPage.classList.remove('opacity-100');
+
+            fromPage.classList.add('opacity-0');
+
+            setTimeout(function () {
+
+                fromPage.classList.add('hidden');
+
+                toPage.classList.remove('hidden');
+
+                setTimeout(function () {
+
+                    toPage.classList.remove('opacity-0');
+
+                    toPage.classList.add('opacity-100');
+
+                }, 50);
+
+            }, 500);
+
+        }
+
+
+        // CHANGED: when time runs out, endGame(false) is called
+        function startTimer() {
+
+            gameState.intervalId =
+                setInterval(function () {
+
+                    if (gameState.timer > 0) {
+
+                        gameState.timer--;
+
+                        const minutes =
+                            Math.floor(gameState.timer / 60);
+
+                        const seconds =
+                            gameState.timer % 60;
+
+                        timerEl.textContent =
+                            String(minutes).padStart(2, '0') +
+                            ":" +
+                            String(seconds).padStart(2, '0');
+
+                    }
+                    else {
+
+                        endGame(false);
+
+                    }
+
+                }, 1000);
+        }
+
+
+        function checkCompletion() {
+
+            const totalWords =
+                gameData.across.length +
+                gameData.down.length;
+
+            if (gameState.solvedWords.size === totalWords) {
+
+                endGame(true);
+
+            }
+
+        }
+
+
+        // CHANGED: saves result in background (no page reload) and shows the Game Over popup
+        function endGame(isWin) {
+
+            if (gameState.ended) { return; }
+            gameState.ended = true;
+
+            clearInterval(gameState.intervalId);
+
+            const timeTaken =
+                600 - gameState.timer;
+
+            document.getElementById(
+                '<%= hfResultData.ClientID %>'
+            ).value =
+                gameState.player +
+                "|" +
+                gameState.score +
+                "|" +
+                timeTaken +
+                "|" +
+                (isWin ? 1 : 0);
+
+            // Same hidden button, submitted in the background so the page does not reload
+            var data = new FormData(document.getElementById('form1'));
+            data.append('<%= btnSaveResult.UniqueID %>', '');
+            fetch(window.location.href, { method: 'POST', body: data })
+                .catch(function () { });
+
+            document.querySelectorAll('.word-cell-input').forEach(function (i) {
+                i.disabled = true;
+            });
+
+            playSound(isWin ? 'firework' : 'gameOver');
+
+            modalCloseBtn.style.display = 'none';
+
+            showModal("Game Over, Please Wait for Results !!!");
+
+        }
+
+
+        function checkWord(wordId, direction) {
+
+            const key =
+                wordId + "-" + direction;
+
+            if (gameState.solvedWords.has(key)) {
+
+                return;
+
+            }
+
+
+            const cells =
+                document.querySelectorAll(
+                    'input[data-word-id*="' +
+                    wordId +
+                    '"][data-direction*="' +
+                    direction +
+                    '"]'
+                );
+
+
+            let enteredWord = "";
+
+            let isComplete = true;
+
+
+            cells.forEach(function (cell) {
+
+                if (cell.value === "") {
+
+                    isComplete = false;
+
+                }
+
+                enteredWord +=
+                    cell.value.toUpperCase();
+
+            });
+
+
+            if (!isComplete) {
+
+                return;
+
+            }
+
+
+            const correctData =
+                gameData[direction]
+                    .find(function (item) {
+
+                        return item.word === wordId;
+
+                    });
+
+
+            if (!correctData) {
+
+                return;
+
+            }
+
+
+            if (enteredWord === correctData.word) {
+
+                showModal("Correct! 👍");
+
+                playSound('correct');
+
+                gameState.score += 5;
+
+                scoreEl.textContent =
+                    gameState.score;
+
+                gameState.solvedWords.add(key);
+
+
+                cells.forEach(function (cell) {
+
+                    cell.disabled = true;
+
+                    cell.parentElement.classList.add(
+                        'bg-green-100'
+                    );
+
+                });
+
+
+                const clue =
+                    document.getElementById(
+                        "clue-" +
+                        wordId +
+                        "-" +
+                        direction
+                    );
+
+
+                if (clue) {
+
+                    clue.classList.add(
+                        'text-green-600',
+                        'line-through'
+                    );
+
+                }
+
+
+                checkCompletion();
+
+            }
+            else {
+
+                showModal("Incorrect 👎");
+
+                playSound('incorrect');
+
+            }
+
+        }
+
+
+        function placeWord(wordData, direction) {
+
+            const word =
+                wordData.word;
+
+            const startRow =
+                wordData.starty - 1;
+
+            const startCol =
+                wordData.startx - 1;
+
+
+            for (let i = 0; i < word.length; i++) {
+
+                let row = startRow;
+
+                let col = startCol;
+
+
+                if (direction === "across") {
+
+                    col += i;
+
+                }
+                else {
+
+                    row += i;
+
+                }
+
+
+                if (
+                    row >= 0 &&
+                    row < gridSize &&
+                    col >= 0 &&
+                    col < gridSize
+                ) {
+
+                    const cell =
+                        gameState.grid[row][col];
+
+
+                    cell.letter =
+                        word[i];
+
+                    cell.hasInput = true;
+
+
+                    cell.wordData.push({
+
+                        id: word,
+
+                        direction: direction,
+
+                        clue: wordData.clue
+
+                    });
+
+
+                    // CHANGED: only one number is drawn if two words start in the same cell
+                    if (i === 0 && !cell.element.querySelector(".word-cell-number")) {
+
+                        const number =
+                            document.createElement("span");
+
+                        number.classList.add(
+                            "word-cell-number"
+                        );
+
+                        number.textContent =
+                            wordData.clue.split(".")[0];
+
+
+                        if (direction === "across") {
+
+                            number.classList.add(
+                                "text-pink-600"
+                            );
+
+                        }
+                        else {
+
+                            number.classList.add(
+                                "text-green-600"
+                            );
+
+                        }
+
+
+                        cell.element.appendChild(number);
+
+                    }
+
+                }
+
+            }
+
+        }
+
+
+        function renderClues() {
+
+            acrossCluesList.innerHTML = "";
+
+            downCluesList.innerHTML = "";
+
+
+            gameData.across.forEach(function (word) {
+
+                const li =
+                    document.createElement("li");
+
+                li.textContent =
+                    word.clue;
+
+                li.id =
+                    "clue-" +
+                    word.word +
+                    "-across";
+
+                li.classList.add(
+                    "text-gray-600",
+                    "cursor-pointer",
+                    "hover:text-blue-500"
+                );
+
+
+                li.addEventListener(
+                    "click",
+                    function () {
+
+                        highlightWord(
+                            word.word,
+                            "across"
+                        );
+
+                    }
+                );
+
+
+                acrossCluesList.appendChild(li);
+
+            });
+
+
+            gameData.down.forEach(function (word) {
+
+                const li =
+                    document.createElement("li");
+
+                li.textContent =
+                    word.clue;
+
+                li.id =
+                    "clue-" +
+                    word.word +
+                    "-down";
+
+                li.classList.add(
+                    "text-gray-600",
+                    "cursor-pointer",
+                    "hover:text-blue-500"
+                );
+
+
+                li.addEventListener(
+                    "click",
+                    function () {
+
+                        highlightWord(
+                            word.word,
+                            "down"
+                        );
+
+                    }
+                );
+
+
+                downCluesList.appendChild(li);
+
+            });
+
+        }
+
+
+        function highlightWord(wordId, direction) {
+
+            document
+                .querySelectorAll(".word-cell-input")
+                .forEach(function (cell) {
+
+                    cell.style.backgroundColor = "";
+
+                });
+
+
+            document
+                .querySelectorAll(
+                    'input[data-word-id*="' +
+                    wordId +
+                    '"][data-direction*="' +
+                    direction +
+                    '"]'
+                )
+                .forEach(function (cell) {
+
+                    cell.style.backgroundColor =
+                        "#dbeafe";
+
+                    cell.focus();
+
+                    gameState.activeInput =
+                        cell;
+
+                });
+
+
+        }
+
+
+        function handleCellClick(cell) {
+
+            gameState.activeInput =
+                cell;
+
+            playSound("click");
+
+        }
+
+
+        function handleCellInput(cell) {
+
+            cell.value =
+                cell.value
+                    .toUpperCase()
+                    .replace(/[^A-Z]/g, "")
+                    .substring(0, 1);
+
+
+            const row =
+                parseInt(cell.dataset.row);
+
+            const col =
+                parseInt(cell.dataset.col);
+
+
+            const wordIds =
+                cell.dataset.wordId.split(",");
+
+            const directions =
+                cell.dataset.direction.split(",");
+
+
+            wordIds.forEach(function (wordId, index) {
+
+                checkWord(
+                    wordId,
+                    directions[index]
+                );
+
+            });
+
+
+            let nextCell = null;
+
+
+            if (
+                cell.dataset.direction
+                    .includes("across")
+            ) {
+
+                nextCell =
+                    document.querySelector(
+                        'input[data-row="' +
+                        row +
+                        '"][data-col="' +
+                        (col + 1) +
+                        '"]'
+                    );
+
+            }
+            else {
+
+                nextCell =
+                    document.querySelector(
+                        'input[data-row="' +
+                        (row + 1) +
+                        '"][data-col="' +
+                        col +
+                        '"]'
+                    );
+
+            }
+
+
+            if (
+                nextCell &&
+                !nextCell.disabled
+            ) {
+
+                nextCell.focus();
+
+                gameState.activeInput =
+                    nextCell;
+
+            }
+
+        }
+
+
+        function handleCellKeydown(e) {
+
+            const cell =
+                e.target;
+
+            const row =
+                parseInt(cell.dataset.row);
+
+            const col =
+                parseInt(cell.dataset.col);
+
+
+            if (
+                e.key === "Backspace" &&
+                cell.value === ""
+            ) {
+
+                e.preventDefault();
+
+                let previousCell = null;
+
+
+                if (
+                    cell.dataset.direction
+                        .includes("across")
+                ) {
+
+                    previousCell =
+                        document.querySelector(
+                            'input[data-row="' +
+                            row +
+                            '"][data-col="' +
+                            (col - 1) +
+                            '"]'
+                        );
+
+                }
+                else {
+
+                    previousCell =
+                        document.querySelector(
+                            'input[data-row="' +
+                            (row - 1) +
+                            '"][data-col="' +
+                            col +
+                            '"]'
+                        );
+
+                }
+
+
+                if (
+                    previousCell &&
+                    !previousCell.disabled
+                ) {
+
+                    previousCell.focus();
+
+                    gameState.activeInput =
+                        previousCell;
+
+                }
+
+            }
+
+        }
+
+
+        function initializeGrid() {
+
+            crosswordGrid.innerHTML = "";
+
+            gameState.grid = [];
+
+
+            for (let i = 0; i < gridSize; i++) {
+
+                gameState.grid[i] = [];
+
+
+                for (let j = 0; j < gridSize; j++) {
+
+                    const wrapper =
+                        document.createElement("div");
+
+                    wrapper.classList.add(
+                        "word-cell"
+                    );
+
+                    wrapper.dataset.row = i;
+
+                    wrapper.dataset.col = j;
+
+
+                    gameState.grid[i][j] = {
+
+                        element: wrapper,
+
+                        hasInput: false,
+
+                        wordData: [],
+
+                        letter: ""
+
+                    };
+
+
+                    crosswordGrid.appendChild(
+                        wrapper
+                    );
+
+                }
+
+            }
+
+
+            gameData.across.forEach(
+                function (word) {
+
+                    placeWord(
+                        word,
+                        "across"
+                    );
+
+                }
+            );
+
+
+            gameData.down.forEach(
+                function (word) {
+
+                    placeWord(
+                        word,
+                        "down"
+                    );
+
+                }
+            );
+
+
+            const inputCells = [];
+
+
+            for (let i = 0; i < gridSize; i++) {
+
+                for (let j = 0; j < gridSize; j++) {
+
+                    const cell =
+                        gameState.grid[i][j];
+
+
+                    if (cell.hasInput) {
+
+                        const input =
+                            document.createElement("input");
+
+
+                        input.type = "text";
+
+                        input.maxLength = 1;
+
+                        input.autocomplete = "off";
+
+                        input.classList.add(
+                            "word-cell-input"
+                        );
+
+
+                        input.dataset.row = i;
+
+                        input.dataset.col = j;
+
+                        input.dataset.wordId =
+                            cell.wordData
+                                .map(function (d) {
+                                    return d.id;
+                                })
+                                .join(",");
+
+
+                        input.dataset.direction =
+                            cell.wordData
+                                .map(function (d) {
+                                    return d.direction;
+                                })
+                                .join(",");
+
+
+                        input.dataset.letter =
+                            cell.letter;
+
+
+                        cell.element.appendChild(
+                            input
+                        );
+
+
+                        inputCells.push(input);
+
+
+                        input.addEventListener(
+                            "click",
+                            function () {
+
+                                handleCellClick(
+                                    input
+                                );
+
+                            }
+                        );
+
+
+                        input.addEventListener(
+                            "input",
+                            function () {
+
+                                handleCellInput(
+                                    input
+                                );
+
+                            }
+                        );
+
+
+                        input.addEventListener(
+                            "keydown",
+                            function (e) {
+
+                                handleCellKeydown(e);
+
+                            }
+                        );
+
+                    }
+                    else {
+
+                        cell.element.classList.add(
+                            "black-box"
+                        );
+
+                    }
+
+                }
+
+            }
+
+
+            const shuffled =
+                inputCells.sort(
+                    function () {
+
+                        return 0.5 - Math.random();
+
+                    }
+                );
+
+
+            // CHANGED: still 10 random hint cells, but a cell is skipped if it would
+            // complete a whole word, so no word is ever filled in advance
+            const preFilled = [];
+
+            for (let k = 0; k < shuffled.length && preFilled.length < 10; k++) {
+
+                preFilled.push(shuffled[k]);
+
+                let completesWord = false;
+
+                ['across', 'down'].forEach(function (dir) {
+                    gameData[dir].forEach(function (w) {
+                        const wordCells = document.querySelectorAll(
+                            'input[data-word-id*="' + w.word + '"][data-direction*="' + dir + '"]');
+                        let allFilled = wordCells.length > 0;
+                        wordCells.forEach(function (c) {
+                            if (preFilled.indexOf(c) === -1) allFilled = false;
+                        });
+                        if (allFilled) completesWord = true;
+                    });
+                });
+
+                if (completesWord) { preFilled.pop(); }
+
+            }
+
+
+            preFilled.forEach(function (input) {
+
+                input.value =
+                    input.dataset.letter;
+
+                input.disabled = true;
+
+                input.parentElement.classList.add(
+                    "filled-cell"
+                );
+
+            });
+
+
+            renderClues();
+
+        }
+
+
+        function playFireworks() {
+
+            const colors = [
+                "#FFD700",
+                "#FF6347",
+                "#3CB371",
+                "#1E90FF",
+                "#BA55D3",
+                "#FF4500"
+            ];
+
+
+            for (let burst = 0; burst < 5; burst++) {
+
+                setTimeout(function () {
+
+                    for (let i = 0; i < 15; i++) {
+
+                        const firework =
+                            document.createElement("div");
+
+                        const x =
+                            Math.random() *
+                            window.innerWidth;
+
+                        const y =
+                            Math.random() *
+                            window.innerHeight *
+                            .7;
+
+                        const color =
+                            colors[
+                            Math.floor(
+                                Math.random() *
+                                colors.length
+                            )
+                            ];
+
+
+                        firework.classList.add(
+                            "firework-particle"
+                        );
+
+                        firework.style.setProperty(
+                            "--x",
+                            x + "px"
+                        );
+
+                        firework.style.setProperty(
+                            "--y",
+                            y + "px"
+                        );
+
+                        firework.style.setProperty(
+                            "--color",
+                            color
+                        );
+
+
+                        fireworksContainer.appendChild(
+                            firework
+                        );
+
+
+                        firework.addEventListener(
+                            "animationend",
+                            function () {
+
+                                firework.remove();
+
+                            }
+                        );
+
+                    }
+
+                }, burst * 500);
+
+            }
+
+        }
+
+
+        function playBackgroundMusic() {
+
+            backgroundMusic
+                .play()
+                .then(function () {
+
+                    musicIcon.classList.remove(
+                        "fa-volume-xmark"
+                    );
+
+                    musicIcon.classList.add(
+                        "fa-music"
+                    );
+
+                    gameState.isMusicPlaying = true;
+
+                })
+                .catch(function () { });
+
+        }
+
+
+        function stopBackgroundMusic() {
+
+            backgroundMusic.pause();
+
+            musicIcon.classList.remove(
+                "fa-music"
+            );
+
+            musicIcon.classList.add(
+                "fa-volume-xmark"
+            );
+
+            gameState.isMusicPlaying = false;
+
+        }
+
+
+        //const VALID_USER_IDS = [
+        //    "Alpha",
+        //    "Gamma",
+        //    "Beta",
+        //    "Delta",
+        //    "Epsilon",
+        //    "Zeta"
+        //];
+
+        //const REQUIRED_PASSWORD = "321321321";
+
+
+        loginBtn.addEventListener(
+            "click",
+            function () {
+
+                playSound("click");
+
+                const selectedTeam =
+                    teamSelect.value;
+
+                if (!selectedTeam) {
+
+                    showModal(
+                        "Please select a team."
+                    );
+
+                    return;
+                }
+
+                gameState.player =
+                    selectedTeam;
+
+                playerNameEl.textContent =
+                    selectedTeam;
+
+                hideModal();
+
+                initializeGrid();
+
+                startTimer();
+
+                playBackgroundMusic();
+
+                switchPage(
+                    loginPage,
+                    gamePage
+                );
+            }
+        );
+
+
+        revealLetterBtn.addEventListener(
+            "click",
+            function () {
+
+                playSound("click");
+
+
+                if (
+                    gameState.revealsLeft <= 0
+                ) {
+
+                    showModal(
+                        "You have no reveals left!"
+                    );
+
+                    return;
+
+                }
+
+
+                if (!gameState.activeInput) {
+
+                    showModal(
+                        "Please select a cell to reveal a letter."
+                    );
+
+                    return;
+
+                }
+
+
+                if (
+                    gameState.activeInput.disabled
+                ) {
+
+                    showModal(
+                        "This cell is already filled."
+                    );
+
+                    return;
+
+                }
+
+
+                const letter =
+                    gameState.activeInput.dataset.letter;
+
+
+                gameState.activeInput.value =
+                    letter;
+
+                gameState.activeInput.disabled =
+                    true;
+
+
+                gameState.activeInput.parentElement
+                    .classList.add(
+                        "filled-cell"
+                    );
+
+
+                gameState.score -= 2;
+
+                gameState.revealsLeft--;
+
+
+                scoreEl.textContent =
+                    gameState.score;
+
+                revealsLeftEl.textContent =
+                    gameState.revealsLeft;
+
+
+                playSound("reveal");
+
+
+                // ADDED: after revealing, check whether the word got completed
+                const ids = gameState.activeInput.dataset.wordId.split(",");
+                const dirs = gameState.activeInput.dataset.direction.split(",");
+                ids.forEach(function (id, i) { checkWord(id, dirs[i]); });
+
+            }
+        );
+        if (modalCloseBtn) {
+            modalCloseBtn.addEventListener(
+                "click",
+                function () {
+
+                    hideModal();
+
+                }
+            );
+        }
+
+        musicToggleButton.addEventListener(
+            "click",
+            function () {
+
+                if (
+                    gameState.isMusicPlaying
+                ) {
+
+                    stopBackgroundMusic();
+
+                }
+                else {
+
+                    playBackgroundMusic();
+
+                }
+
+            }
+        );
+
+    });
+
+</script>
+
+</body>
+</html>
